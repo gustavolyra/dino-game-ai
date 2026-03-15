@@ -2,6 +2,13 @@ import Player from "./Player.js";
 import Ground from "./Ground.js";
 import CactiController from "./CactiController.js";
 
+const restartBtn = document.getElementById("restartBtn");
+
+restartBtn.addEventListener("click", () => {
+  restartBtn.style.display = "none";
+  resetGame();
+});
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -24,7 +31,7 @@ let player = null;
 let ground = null;
 let cactiController = null;
 let score = 0;
-
+let highScore = localStorage.getItem("highScore") || 0;
 let gameOver = false;
 
 function createSprites() {
@@ -77,7 +84,10 @@ function drawScore() {
   ctx.font = "30px Arial";
   ctx.fillStyle = "#e2e8f0";
   ctx.textAlign = "right";
-  ctx.fillText(`Score: ${Math.floor(score / 10)}`, canvas.width - 20, 40);
+  const currentScore = Math.floor(score / 10);
+
+  ctx.fillText(`Score: ${currentScore}`, canvas.width - 20, 40);
+  ctx.fillText(`High: ${Math.floor(highScore / 10)}`, canvas.width - 20, 80);
 }
 
 function resetGame() {
@@ -116,7 +126,13 @@ function gameLoop() {
   drawScore();
 
   if (gameOver) {
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem("highScore", highScore);
+    }
+
     showGameOver();
+    restartBtn.style.display = "block";
     return;
   }
 
