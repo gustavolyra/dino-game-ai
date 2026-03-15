@@ -23,6 +23,7 @@ const CACTI_CONFIG = [
 let player = null;
 let ground = null;
 let cactiController = null;
+let score = 0;
 
 let gameOver = false;
 
@@ -72,6 +73,13 @@ function showGameOver() {
   ctx.fillText("GAME OVER", x, y);
 }
 
+function drawScore() {
+  ctx.font = "30px Arial";
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "right";
+  ctx.fillText(`Score: ${Math.floor(score / 10)}`, canvas.width - 20, 40);
+}
+
 function gameLoop() {
   console.log("Game loop running");
 
@@ -82,6 +90,7 @@ function gameLoop() {
   ground.update();
   cactiController.update();
 
+  score++;
   if (cactiController.collideWith(player)) {
     gameOver = true;
   }
@@ -90,6 +99,8 @@ function gameLoop() {
   player.draw();
   ground.draw();
   cactiController.draw();
+
+  drawScore();
 
   if (gameOver) {
     showGameOver();
