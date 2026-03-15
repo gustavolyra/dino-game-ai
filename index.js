@@ -67,10 +67,10 @@ function clearScreen() {
 function showGameOver() {
   const fontSize = 70;
   ctx.font = `${fontSize}px Verdana`;
-  ctx.fillStyle = "grey";
-  const x = canvas.width / 4.5;
-  const y = canvas.height / 2;
-  ctx.fillText("GAME OVER", x, y);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
 }
 
 function drawScore() {
@@ -78,6 +78,19 @@ function drawScore() {
   ctx.fillStyle = "#e2e8f0";
   ctx.textAlign = "right";
   ctx.fillText(`Score: ${Math.floor(score / 10)}`, canvas.width - 20, 40);
+}
+
+function resetGame() {
+  score = 0;
+  gameOver = false;
+
+  player.y = player.yStandingPosition;
+  player.velocityY = 0;
+  player.jumpInProgress = false;
+
+  cactiController.reset();
+
+  requestAnimationFrame(gameLoop);
 }
 
 function gameLoop() {
