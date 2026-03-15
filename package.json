@@ -1,0 +1,29 @@
+{
+  "name": "dino-game",
+  "version": "1.0.0",
+  "description": "A fully playable Chrome Dino Game clone built with HTML5 Canvas and JavaScript.",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ulpreksha/dino-game.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/ulpreksha/dino-game/issues"
+  },
+  "homepage": "https://github.com/ulpreksha/dino-game#readme",
+  "devDependencies": {
+    "eslint": "^10.0.3",
+    "globals": "^17.4.0",
+    "vite": "^8.0.0"
+  }
+}
