@@ -2,6 +2,11 @@ import Cactus from "../modules/Cactus.js";
 
 export default class CactiController {
   cacti = [];
+  baseSpeed = 5;
+  speedIncrement = 0.3;
+  currentSpeed = 5;
+  maxSpeed = 20;
+
   constructor(ctx, cactiImages) {
     this.ctx = ctx;
     this.canvas = ctx.canvas;
@@ -17,6 +22,15 @@ export default class CactiController {
     const cactusImage = this.cactiImages[randomIndex];
     const x = this.canvas.width * 1.5;
     const y = this.canvas.height - cactusImage.height;
+    const spwanTimeMin = 500;
+    const spwanTimeMax = 1000;
+    const spawnTime =
+      Math.random() * (spwanTimeMax - spwanTimeMin) + spwanTimeMin;
+    this.currentSpeed = Math.min(
+      this.maxSpeed,
+      this.currentSpeed + this.speedIncrement,
+    );
+
     const cactus = new Cactus(
       this.ctx,
       x,
@@ -24,12 +38,13 @@ export default class CactiController {
       cactusImage.width,
       cactusImage.height,
       cactusImage.image,
+      this.currentSpeed,
     );
     this.cacti.push(cactus);
 
     setTimeout(() => {
       this.spawnCactus();
-    }, 3000);
+    }, spawnTime);
   }
 
   update() {
@@ -37,7 +52,7 @@ export default class CactiController {
       cactus.update();
     });
 
-    this.cacti = this.cacti.filter((cactus) => cactus.x > -cactus.width);
+    this.cacti = this.cacti.filter((cactus) => cactus.x > -this.currentSpeed);
   }
 
   draw() {

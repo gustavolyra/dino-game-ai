@@ -1,15 +1,16 @@
 export default class Cactus {
-  constructor(ctx, x, y, width, height, image) {
+  constructor(ctx, x, y, width, height, image, speed) {
     this.ctx = ctx;
     this.x = x;
     this.y = y;
     this.width = width;
     this.height = height;
     this.image = image;
+    this.speed = speed;
   }
 
   update() {
-    this.x -= 10;
+    this.x -= this.speed;
   }
 
   draw() {
