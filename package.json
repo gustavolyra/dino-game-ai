@@ -1,5 +1,5 @@
 {
-  "name": "dino-game",
+  "name": "dino-game-ai",
   "version": "1.0.0",
   "description": "A fully playable Chrome Dino Game clone built with HTML5 Canvas and JavaScript.",
   "type": "module",
@@ -12,15 +12,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ulpreksha/dino-game.git"
+    "url": "git+https://github.com/gustavolyra/dino-game-ai"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/ulpreksha/dino-game/issues"
+    "url": "https://github.com/gustavolyra/dino-game-ai/issues"
   },
-  "homepage": "https://github.com/ulpreksha/dino-game#readme",
+  "homepage": "https://github.com/gustavolyra/dino-game-ai#readme",
   "devDependencies": {
     "eslint": "^10.0.3",
     "globals": "^17.4.0",
