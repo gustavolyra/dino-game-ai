@@ -1,16 +1,15 @@
-import Player from "./Player.js";
-import Ground from "./Ground.js";
-import CactiController from "./CactiController.js";
+import Player from "./src/modules/Player.js";
+import Ground from "./src/modules/Ground.js";
+import CactiController from "./src/controllers/CactiController.js";
+import { createModel, chooseAction, trainBatch } from "./src/ai/model.js";
+import ReplayBuffer from "./src/ai/replayBuffer.js";
 
-const restartBtn = document.getElementById("restartBtn");
+const replayBuffer = new ReplayBuffer(5000);
+const BATCH_SIZE = 32;
 
-restartBtn.addEventListener("click", () => {
-  restartBtn.style.display = "none";
-  resetGame();
-});
-
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+const CANVAS = document.getElementById("game");
+const CTX = CANVAS.getContext("2d");
+const MODEL = createModel();
 
 const GAME_WIDTH = 800;
 const GAME_HEIGHT = 400;
@@ -21,29 +20,32 @@ const PLAYER_HEIGHT = 60;
 const GROUND_WIDTH = 2400;
 const GROUND_HEIGHT = 24;
 
+const GAMMA = 0.95;
+
 const CACTI_CONFIG = [
   { width: 48, height: 100, image: "images/cactus_1.png" },
   { width: 98, height: 100, image: "images/cactus_2.png" },
   { width: 68, height: 70, image: "images/cactus_3.png" },
 ];
 
-let player = null;
-let ground = null;
-let cactiController = null;
-let score = 0;
-let highScore = localStorage.getItem("highScore") || 0;
-let gameOver = false;
+let _player = null;
+let _ground = null;
+let _cactiController = null;
+let _score = 0;
+let _highScore = localStorage.getItem("highScore") || 0;
+let _gameOver = false;
+let _isTraining = false;
 
 function createSprites() {
-  player = new Player(
-    ctx,
+  _player = new Player(
+    CTX,
     PLAYER_WIDTH,
     PLAYER_HEIGHT,
     GAME_HEIGHT / 2,
     GAME_HEIGHT,
   );
 
-  ground = new Ground(ctx, GROUND_WIDTH, GROUND_HEIGHT);
+  _ground = new Ground(CTX, GROUND_WIDTH, GROUND_HEIGHT);
 
   const cactiImages = CACTI_CONFIG.map((cactus) => {
     const image = new Image();
@@ -55,84 +57,165 @@ function createSprites() {
     };
   });
 
-  cactiController = new CactiController(ctx, cactiImages);
+  _cactiController = new CactiController(CTX, cactiImages);
 }
 
 function setScreen() {
-  canvas.width = GAME_WIDTH;
-  canvas.height = GAME_HEIGHT;
+  CANVAS.width = GAME_WIDTH;
+  CANVAS.height = GAME_HEIGHT;
   createSprites();
 }
 
 setScreen();
 
 function clearScreen() {
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  CTX.fillStyle = "#1e293b";
+  CTX.fillRect(0, 0, CANVAS.width, CANVAS.height);
 }
 
 function showGameOver() {
   const fontSize = 70;
-  ctx.font = `${fontSize}px Verdana`;
-  ctx.fillStyle = "#e2e8f0";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+  CTX.font = `${fontSize}px Verdana`;
+  CTX.fillStyle = "#e2e8f0";
+  CTX.textAlign = "center";
+  CTX.textBaseline = "middle";
+  CTX.fillText("GAME OVER", CANVAS.width / 2, CANVAS.height / 2);
 }
 
 function drawScore() {
-  ctx.font = "30px Arial";
-  ctx.fillStyle = "#e2e8f0";
-  ctx.textAlign = "right";
-  const currentScore = Math.floor(score / 10);
+  CTX.font = "30px Arial";
+  CTX.fillStyle = "#e2e8f0";
+  CTX.textAlign = "right";
+  const currentScore = Math.floor(_score / 10);
 
-  ctx.fillText(`Score: ${currentScore}`, canvas.width - 20, 40);
-  ctx.fillText(`High: ${Math.floor(highScore / 10)}`, canvas.width - 20, 80);
+  CTX.fillText(`Score: ${currentScore}`, CANVAS.width - 20, 40);
+  CTX.fillText(`High: ${Math.floor(_highScore / 10)}`, CANVAS.width - 20, 80);
 }
 
 function resetGame() {
-  score = 0;
-  gameOver = false;
+  _score = 0;
+  _gameOver = false;
 
-  player.y = player.yStandingPosition;
-  player.velocityY = 0;
-  player.jumpInProgress = false;
+  _player.y = _player.yStandingPosition;
+  _player.velocityY = 0;
+  _player.jumpInProgress = false;
 
-  cactiController.reset();
+  _cactiController.reset();
 
   requestAnimationFrame(gameLoop);
 }
 
-function gameLoop() {
-  console.log("Game loop running");
+function getState() {
+  const nextCactus = _cactiController.cacti[0];
 
+  if (!nextCactus) {
+    return [1, 0, _player.y / GAME_HEIGHT, _player.jumpInProgress ? 1 : 0];
+  }
+
+  let distanceToNextCactus = nextCactus
+    ? nextCactus.x - (_player.x + _player.width)
+    : GAME_WIDTH;
+
+  distanceToNextCactus = Math.max(
+    0,
+    Math.min(distanceToNextCactus, GAME_WIDTH),
+  );
+  const cactusHeight = nextCactus.height;
+  const playerY = _player.y;
+  const isJumping = _player.jumpInProgress ? 1 : 0;
+
+  return [
+    distanceToNextCactus / GAME_WIDTH,
+    cactusHeight / GAME_HEIGHT,
+    playerY / GAME_HEIGHT,
+    isJumping,
+  ];
+}
+let _frameCount = 0;
+const DANGEROUS_DISTANCE = 150;
+
+function gameLoop() {
   clearScreen();
 
-  // Update game objects
-  player.update();
-  ground.update();
-  cactiController.update();
+  const state = getState();
+  const action = chooseAction(MODEL, state, 0);
 
-  score++;
-  if (cactiController.collideWith(player)) {
-    gameOver = true;
+  _player.jumpPressed = action === 1;
+
+  // Update game objects
+  _player.update();
+  _ground.update();
+  _cactiController.update();
+
+  _score++;
+
+  let reward = -0.01; // Base reward for surviving each frame
+  let done = false;
+
+  const nextCactus = _cactiController.cacti[0];
+
+  if (!nextCactus) {
+    reward = action === 1 ? -1 : 0.1;
+  } else {
+    const distance = nextCactus.x - (_player.x + _player.width);
+    if (distance > DANGEROUS_DISTANCE) {
+      reward = action === 1 ? -1 : 0.1;
+    } else if (distance > 0) {
+      reward = action === 1 ? +1 : -2;
+    }
+  }
+
+  if (done) reward = -10;
+
+  console.log(
+    "Reward: ",
+    reward,
+    "| Action: ",
+    action,
+    "| Distance to Cactus: ",
+    nextCactus ? nextCactus.x - (_player.x + _player.width) : "N/A",
+    "| getState: ",
+    state,
+  );
+  if (_cactiController.collideWith(_player)) {
+    reward -= 10;
+    done = true;
+    _gameOver = true;
+  }
+  const nextState = getState();
+
+  replayBuffer.add({
+    state,
+    action,
+    reward,
+    nextState,
+    done,
+  });
+
+  if (replayBuffer.size() > BATCH_SIZE && !_isTraining) {
+    _isTraining = true;
+
+    const batch = replayBuffer.sample(BATCH_SIZE);
+    trainBatch(MODEL, batch, GAMMA).then(() => {
+      _isTraining = false;
+    });
   }
 
   //Draw game objects
-  player.draw();
-  ground.draw();
-  cactiController.draw();
+  _player.draw();
+  _ground.draw();
+  _cactiController.draw();
 
   drawScore();
 
-  if (gameOver) {
-    if (score > highScore) {
-      highScore = score;
-      localStorage.setItem("highScore", highScore);
+  if (_gameOver) {
+    if (_score > _highScore) {
+      _highScore = _score;
+      localStorage.setItem("highScore", _highScore);
     }
 
     showGameOver();
-    restartBtn.style.display = "block";
+    resetGame();
     return;
   }
 
